@@ -1,0 +1,21 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<style>:root{--bg:#fff;--ink:#14261c;--leaf:#1f7a4d;--soft:#e8f3ec;color-scheme:light dark}@media(prefers-color-scheme:dark){:root{--bg:#101a14;--ink:#e6f0e9;--leaf:#57c48a;--soft:#1b2b21}}
+body{font:16px/1.5 system-ui;background:var(--bg);color:var(--ink);max-width:860px;margin:auto;padding:16px}h1{color:var(--leaf)}input,select,button{font:inherit;padding:8px;margin:3px;border:1px solid var(--leaf);border-radius:6px;background:var(--bg);color:var(--ink)}
+#app{display:flex;gap:16px;flex-wrap:wrap}main{flex:2 1 320px}aside{flex:1 1 200px;background:var(--soft);padding:12px;border-radius:12px;align-self:start}.me{text-align:right;font-weight:600}.tool{font-size:13px;opacity:.7}[hidden]{display:none!important}</style>
+<h1>Twiggy Genie</h1>
+<form id=login><input id=email type=email placeholder=Email required><input id=pw type=password placeholder="Password (8+)" required minlength=8><br>
+<select id=diet><option>veg<option>jain<option>eggetarian<option>nonveg</select><select id=city><option>Bengaluru<option>Mumbai<option>Delhi<option>Hyderabad<option>Chennai<option>Pune</select>
+<input id=allergens placeholder="Allergens, comma separated"><input id=budget type=number value=500 aria-label=Budget><input id=address placeholder=Address><br>
+<button name=login>Log in</button><button name=signup>Sign up</button><p id=err role=alert></p></form>
+<div id=app hidden><main><div id=log aria-live=polite></div><form id=chat><input id=msg placeholder="Something spicy under ₹300" required><button>Send</button></form></main><aside><b>Your cart</b><div id=cart></div></aside></div>
+<script>
+const $=i=>document.getElementById(i);let token;
+const line=(t,c)=>{const p=document.createElement('p');p.textContent=t;p.className=c;$('log').append(p);p.scrollIntoView()};
+async function cart(){const r=await(await fetch('/api/me',{headers:{Authorization:'Bearer '+token}})).json();$('cart').innerText=r.cart.items.map(i=>`${i.quantity} × ${i.name}`).join('\n')+(r.cart.items.length?`\nTotal ₹${r.cart.total}`:'Empty')}
+$('login').onsubmit=async e=>{e.preventDefault();const how=e.submitter.name;const r=await(await fetch('/api/'+how,{method:'POST',body:JSON.stringify({email:$('email').value,password:$('pw').value,profile:{diet:$('diet').value,city:$('city').value,budget:$('budget').value,address:$('address').value,allergens:$('allergens').value.split(',').map(s=>s.trim()).filter(Boolean)}})})).json();
+if(!r.token){$('err').textContent=r.error;return}token=r.token;$('login').hidden=true;$('app').hidden=false;cart()};
+$('chat').onsubmit=async e=>{e.preventDefault();const message=$('msg').value;$('msg').value='';line(message,'me');
+const res=await fetch('/api/chat',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({message})});
+const rd=res.body.pipeThrough(new TextDecoderStream()).getReader();let buf='';
+for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;const parts=buf.split('\n\n');buf=parts.pop();for(const x of parts){const v=JSON.parse(x.slice(6));v.tool?line(`${v.tool} ${JSON.stringify(v.args)}`,'tool'):line(v.reply,'')}}cart()};
+</script>
